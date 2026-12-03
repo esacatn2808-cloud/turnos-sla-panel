@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Turnos SLA</title>
+<style>
+  :root {
+    --azul: #1F3864; --azul-claro: #2E5090; --fondo: #eef1f6; --borde: #e0e4eb;
+    --ok: #1e7e34; --warn: #92610a; --warn-bg: #fff3cd; --err: #c0392b; --texto: #22272e;
+    --quito: #2E5090; --quito-bg: #e8edf8; --gye: #0d7a6c; --gye-bg: #e3f5f1;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, Helvetica, sans-serif; background: var(--fondo); margin: 0; color: var(--texto); }
+  header { background: linear-gradient(135deg, var(--azul), var(--azul-claro)); color: #fff; padding: 18px 26px;
+           display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  header h1 { font-size: 19px; margin: 0; letter-spacing: .2px; }
+  header .estado { font-size: 12px; opacity: .9; background: rgba(255,255,255,.15); padding: 4px 10px; border-radius: 12px; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid var(--borde); position: sticky; top: 0; z-index: 5; }
+  nav button { flex: 1; padding: 15px; border: none; background: none; font-size: 14.5px; cursor: pointer; color: #667; border-bottom: 3px solid transparent; transition: color .15s; }
+  nav button:hover { color: var(--azul-claro); }
+  nav button.activo { color: var(--azul); border-bottom-color: var(--azul); font-weight: 600; }
+  main { max-width: 960px; margin: 0 auto; padding: 22px 18px 60px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap;
+             background: #fff; padding: 12px 14px; border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .toolbar label { font-size: 12.5px; color: #667; }
+  .toolbar input, .toolbar select { padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; font-size: 14px; }
+  .toolbar button { padding: 9px 18px; border: none; border-radius: 20px; background: var(--azul); color: #fff; cursor: pointer; font-size: 14px; font-weight: 600; transition: all .15s; }
+  .toolbar button:hover { background: var(--azul-claro); box-shadow: 0 2px 8px rgba(31,56,100,.3); transform: translateY(-1px); }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--borde); font-size: 13.5px; vertical-align: top; }
+  th { background: #f6f8fb; font-weight: 600; color: #566; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:nth-child(even) { background: #fbfcfe; }
+  tbody tr:hover { background: #f0f5fc; }
+  .responsable { font-weight: 600; }
+  .motivo-linea { display: block; font-size: 12px; color: #889; font-style: italic; margin-top: 3px; }
+  .pill-grupo { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+  .pill-grupo.quito { background: var(--quito-bg); color: var(--quito); }
+  .pill-grupo.gye { background: var(--gye-bg); color: var(--gye); }
+  .pill-grupo.nacional { background: #f1e9fb; color: #6a3fa0; }
+  .estado-pill { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 11.5px; font-weight: 700; }
+  .estado-ENVIADO { background: #e2f3e6; color: var(--ok); }
+  .estado-ERROR { background: #fbe4e1; color: var(--err); }
+  .estado-PENDIENTE { background: #eef1f6; color: #667; }
+  .estado-OMITIDO { background: #eef1f6; color: #99a; text-decoration: line-through; }
+  .estado-TELEGRAM_NO_REGISTRADO { background: #fff3cd; color: var(--warn); }
+  .estado-EN_PROCESO { background: #e8edf8; color: var(--quito); }
+  .cal-header { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px 0 8px; }
+  .cal-titulo { font-weight: 700; font-size: 15px; color: var(--azul); min-width: 160px; text-align: center; }
+  .cal-nav { border: none; background: #eef1f6; width: 28px; height: 28px; border-radius: 50%; font-size: 16px;
+             cursor: pointer; color: var(--azul); line-height: 1; }
+  .cal-nav:hover { background: #dde4ee; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 0 8px; }
+  .cal-semana { margin-bottom: 2px; }
+  .cal-dia-nombre { text-align: center; font-size: 11px; font-weight: 700; color: #889; padding: 4px 0; }
+  .cal-celda { min-height: 54px; border-radius: 6px; background: #f7f9fc; padding: 3px 4px; position: relative; }
+  .cal-vacia { background: transparent; }
+  .cal-numero { font-size: 12px; color: #445; }
+  .cal-feriado { background: #fbe4e1; }
+  .cal-feriado .cal-numero { color: var(--err); font-weight: 700; }
+  .cal-hoy { outline: 2px solid var(--azul); outline-offset: -2px; }
+  .cal-click { cursor: pointer; }
+  .cal-click:hover { background: #e8edf8; }
+  .cal-sel-salida, .cal-sel-ingreso { background: var(--azul) !important; }
+  .cal-sel-salida .cal-numero, .cal-sel-ingreso .cal-numero { color: #fff; font-weight: 700; }
+  .cal-sel-rango { background: #cfdcf2 !important; }
+  .cal-barras { display: flex; gap: 2px; margin-top: 3px; flex-wrap: wrap; }
+  .cal-barra { width: 8px; height: 8px; border-radius: 50%; }
+  .cal-extra { font-size: 9px; color: #667; font-weight: 700; }
+  .cal-leyenda { display: flex; gap: 18px; padding: 10px 8px 2px; font-size: 11.5px; color: #667; }
+  .cal-leyenda-item { display: flex; align-items: center; gap: 5px; }
+  .cal-muestra { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .cal-muestra-feriado { background: #fbe4e1; border: 1px solid var(--err); border-radius: 3px; }
+  .estado-Activo { background: #e2f3e6; color: var(--ok); }
+  .estado-Revertido { background: #eef1f6; color: #667; }
+  .estado-Cancelado { background: #fbe4e1; color: var(--err); }
+  tr.dia-lun { background: #fdf3ea; } tr.dia-lun td:first-child { border-left: 4px solid #d9822b; }
+  tr.dia-mar { background: #eaf2fb; } tr.dia-mar td:first-child { border-left: 4px solid #2E5090; }
+  tr.dia-mie { background: #eaf8f1; } tr.dia-mie td:first-child { border-left: 4px solid #1e9e6b; }
+  tr.dia-jue { background: #f5eefb; } tr.dia-jue td:first-child { border-left: 4px solid #7a4fb5; }
+  tr.dia-vie { background: #fbeef1; } tr.dia-vie td:first-child { border-left: 4px solid #c0392b; }
+  #tabla-chat tbody tr:nth-child(even) { background: none; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: bold; margin-left: 6px; cursor: help; }
+  .badge.reemplazo { background: var(--warn-bg); color: var(--warn); }
+  .badge.sinturno { background: #eef1f6; color: #556; }
+  .badge.capacitacion { background: #efe5fb; color: #6a3fa0; }
+  .chip-trasladado { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 10px;
+                     background: #efe5fb; color: #6a3fa0; font-size: 10.5px; font-weight: 700; }
+  .detalle-cambio { display: block; font-size: 12px; color: #333; margin-top: 2px; font-weight: 600; }
+  .btn-mini { padding: 6px 12px; font-size: 12px; border: 1px solid var(--azul); color: var(--azul); background: #fff; border-radius: 6px; cursor: pointer; transition: all .15s; white-space: nowrap; }
+  .btn-mini:hover { background: var(--azul); color: #fff; }
+  .btn-mini.revertir { border-color: var(--err); color: var(--err); }
+  .btn-mini.revertir:hover { background: var(--err); color: #fff; }
+  .col-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+  .login-box { max-width: 360px; margin: 80px auto; background: #fff; padding: 28px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.1); text-align: center; }
+  .login-box input { width: 100%; padding: 10px; margin: 14px 0; border: 1px solid var(--borde); border-radius: 6px; font-size: 14px; }
+  .login-box button { width: 100%; padding: 10px; background: var(--azul); color: #fff; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+  .msg { font-size: 13px; margin-top: 10px; }
+  .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
+  .modal-fondo { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); align-items: center; justify-content: center; }
+  .modal-fondo.abierto { display: flex; }
+  .modal { background: #fff; padding: 22px; border-radius: 10px; width: 92%; max-width: 420px; }
+  .modal h3 { margin-top: 0; font-size: 16px; }
+  .modal label { display: block; font-size: 13px; margin: 10px 0 4px; color: #555; }
+  .modal select, .modal textarea, .modal input { width: 100%; padding: 8px; border: 1px solid var(--borde); border-radius: 6px; font-size: 14px; }
+  .modal textarea { resize: vertical; min-height: 60px; }
+  .modal-botones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .modal-botones button { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 14px; }
+  .modal-botones .cancelar { background: #eee; color: #333; }
+  .modal-botones .confirmar { background: var(--azul); color: #fff; }
+  .cargando, .vacio { text-align: center; padding: 36px; color: #889; font-size: 13.5px; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #d8dee8; border-top-color: var(--azul);
+             border-radius: 50%; animation: girar .7s linear infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  .persona-cell { display: flex; align-items: center; gap: 10px; }
+  .avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; font-size: 12px; font-weight: 700; color: #fff; }
+  #panel { display: none; }
+  .config-link { font-size: 12px; color: #888; margin-top: 14px; cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div id="login" class="login-box">
+  <h2>Panel Turnos SLA</h2>
+  <p style="font-size:13px;color:#666">Depto. SST/SLA - TELCONET</p>
+  <input type="text" id="base-url" placeholder="URL base de n8n (ej: https://n8n.tecnico.prod.i.telconet.net/webhook)">
+  <input type="text" id="usuario" placeholder="Usuario" autocomplete="username">
+  <input type="password" id="password" placeholder="Contraseña" autocomplete="current-password">
+  <button onclick="iniciarSesion()">Entrar</button>
+  <div id="login-msg" class="msg"></div>
+  <div class="config-link" onclick="olvidarConfig()">Olvidar datos guardados en este navegador</div>
+</div>
+
+<div id="panel">
+  <header>
+    <div>
+      <h1>📋 Panel Turnos SLA</h1>
+      <div style="font-size:11px;opacity:.75;margin-top:2px">TELCONET S.A. · Depto. SST/SLA</div>
+    </div>
+    <span class="estado" id="sesion-indicador" style="margin-right:8px"></span>
+    <a href="#" onclick="cerrarSesion();return false" style="color:#fff;opacity:.8;font-size:12px;margin-right:10px">Cerrar sesión</a>
+    <span class="estado" id="estado-conexion">conectado</span>
+  </header>
+  <nav>
+    <button class="activo" onclick="cambiarTab('chat')" id="tab-chat">📅 Turno Chats SLA</button>
+    <button onclick="cambiarTab('standby')" id="tab-standby">🔄 Standby Fin de Semana</button>
+    <button onclick="cambiarTab('vacaciones')" id="tab-vacaciones">🏖️ Vacaciones</button>
+    <button onclick="cambiarTab('historial')" id="tab-historial">🗂️ Historial</button>
+    <button onclick="cambiarTab('auditoria')" id="tab-auditoria">📝 Auditoría</button>
+  </nav>
+  <main>
+    <div id="vista-chat">
+      <div class="toolbar">
+        <input type="month" id="mes-chat">
+        <button onclick="cargarChat()">🔍 Consultar</button>
+      </div>
+      <div id="tabla-chat"></div>
+    </div>
+    <div id="vista-standby" style="display:none">
+      <div class="toolbar">
+        <label style="font-size:13px">Desde</label>
+        <input type="date" id="desde-standby">
+        <label style="font-size:13px">Hasta</label>
+        <input type="date" id="hasta-standby">
+        <button onclick="cargarStandby()">🔍 Consultar</button>
+      </div>
+      <div id="tabla-standby"></div>
+    </div>
+    <div id="vista-vacaciones" style="display:none">
+      <div class="toolbar">
+        <button onclick="cargarVacaciones()">🔍 Consultar</button>
+        <button onclick="abrirModalVacacion()" style="background:#1e7e34;border-radius:20px">➕ Nueva vacación</button>
+      </div>
+      <div id="calendario-vacaciones" style="margin-bottom:16px"></div>
+      <div id="tabla-vacaciones"></div>
+    </div>
+    <div id="vista-historial" style="display:none">
+      <div class="toolbar">
+        <label>Persona</label>
+        <select id="hist-cedula"><option value="">Todas</option></select>
+        <label>Desde</label>
+        <input type="date" id="hist-desde">
+        <label>Hasta</label>
+        <input type="date" id="hist-hasta">
+        <button onclick="cargarHistorial()">🔍 Consultar</button>
+      </div>
+      <div id="tabla-historial"></div>
+    </div>
+    <div id="vista-auditoria" style="display:none">
+      <div class="toolbar">
+        <label>Persona</label>
+        <select id="audit-cedula"><option value="">Todas</option></select>
+        <label>Desde</label>
+        <input type="date" id="audit-desde">
+        <label>Hasta</label>
+        <input type="date" id="audit-hasta">
+        <button onclick="cargarAuditoria()">🔍 Consultar</button>
+      </div>
+      <div id="tabla-auditoria"></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-fondo" id="modal-reemplazo">
+  <div class="modal">
+    <h3>Registrar reemplazo</h3>
+    <p id="modal-info" style="font-size:13px;color:#555"></p>
+    <label>Cubre:</label>
+    <select id="modal-cedula" onchange="actualizarCamposModal()"></select>
+    <div id="modal-cap-fecha-wrap" style="display:none">
+      <label>Fecha de la capacitación:</label>
+      <input type="date" id="modal-cap-fecha">
+    </div>
+    <label id="modal-hora-label">Hora de ingreso (opcional):</label>
+    <input type="time" id="modal-hora">
+    <div id="modal-hora-hint" style="font-size:11.5px;color:#889;margin:-6px 0 6px">Déjalo en blanco para mantener el horario normal del turno.</div>
+    <label>Motivo:</label>
+    <textarea id="modal-motivo" placeholder="Ej: Cita médica, calamidad doméstica..."></textarea>
+    <div id="modal-msg" class="msg"></div>
+    <div class="modal-botones">
+      <button class="cancelar" onclick="cerrarModal()">Cancelar</button>
+      <button class="confirmar" onclick="confirmarReemplazo()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let BASE = '', TOKEN = '', personalCache = null;
+let modalCtx = null;
+
+function guardarSesion(base, token, nombre, cedula) {
+  try {
+    localStorage.setItem('tsla_base', base);
+    localStorage.setItem('tsla_sesion_token', token);
+    localStorage.setItem('tsla_sesion_nombre', nombre);
+    localStorage.setItem('tsla_sesion_cedula', cedula);
+  } catch(e) {}
+}
+function leerSesion() {
+  try {
+    return {
+      base: localStorage.getItem('tsla_base') || '',
+      token: localStorage.getItem('tsla_sesion_token') || '',
+      nombre: localStorage.getItem('tsla_sesion_nombre') || '',
+      cedula: localStorage.getItem('tsla_sesion_cedula') || '',
+    };
+  } catch(e) { return { base: '', token: '', nombre: '', cedula: '' }; }
+}
+function olvidarConfig() {
+  try {
+    localStorage.removeItem('tsla_base'); localStorage.removeItem('tsla_sesion_token');
+    localStorage.removeItem('tsla_sesion_nombre'); localStorage.removeItem('tsla_sesion_cedula');
+  } catch(e) {}
+  document.getElementById('base-url').value = '';
+  document.getElementById('usuario').value = '';
+  document.getElementById('password').value = '';
+  document.getElementById('login-msg').textContent = 'Datos olvidados.';
+}
+
+function prepararFormulario() {
+  const hoy = new Date();
+  document.getElementById('mes-chat').value = hoy.toISOString().slice(0,7);
+  const en7 = new Date(hoy.getTime() + 7*86400000);
+  document.getElementById('desde-standby').value = hoy.toISOString().slice(0,10);
+  document.getElementById('hasta-standby').value = en7.toISOString().slice(0,10);
+}
+
+window.addEventListener('load', async () => {
+  const s = leerSesion();
+  if (s.base) document.getElementById('base-url').value = s.base;
+  prepararFormulario();
+  if (s.base && s.token) {
+    BASE = s.base; TOKEN = s.token;
+    try {
+      const r = await fetch(BASE + '/turnos-sla/personal', { headers: { 'X-Session-Token': TOKEN } });
+      if (r.ok) { await entrarAlPanel(await r.json(), s.nombre); return; }
+    } catch (e) { /* si falla, sigue abajo y muestra el login normal */ }
+    olvidarConfig();
+  }
+});
+
+async function entrarAlPanel(listaPersonal, nombre) {
+  personalCache = listaPersonal;
+  document.getElementById('hist-cedula').innerHTML = '<option value="">Todas</option>' +
+    personalCache.map(p => `<option value="${p.cedula}">${p.nombre_corto}</option>`).join('');
+  document.getElementById('audit-cedula').innerHTML = '<option value="">Todas</option>' +
+    personalCache.map(p => `<option value="${p.cedula}">${p.nombre_corto}</option>`).join('');
+  document.getElementById('sesion-indicador').textContent = '👤 ' + nombre;
+  try {
+    const rf = await fetch(BASE + '/turnos-sla/feriados', { headers: { 'X-Session-Token': TOKEN } });
+    if (rf.ok) feriadosCache = await rf.json();
+  } catch (e) { /* los feriados son un detalle visual; si falla, el calendario sigue funcionando sin pintarlos */ }
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('panel').style.display = 'block';
+  cargarChat();
+}
+
+async function iniciarSesion() {
+  const base = document.getElementById('base-url').value.trim().replace(/\/$/, '');
+  const usuario = document.getElementById('usuario').value.trim();
+  const password = document.getElementById('password').value;
+  const msg = document.getElementById('login-msg');
+  if (!base || !usuario || !password) { msg.textContent = 'Completa la URL, el usuario y la contraseña.'; msg.className = 'msg err'; return; }
+  msg.textContent = 'Conectando...'; msg.className = 'msg';
+  try {
+    const r = await fetch(base + '/turnos-sla/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usuario, password })
+    });
+    const datos = await r.json();
+    if (!r.ok || !datos.ok) { msg.textContent = datos.error || 'Usuario o contraseña incorrectos.'; msg.className = 'msg err'; return; }
+    BASE = base; TOKEN = datos.token;
+    guardarSesion(base, datos.token, datos.nombre, datos.cedula);
+    const rp = await fetch(BASE + '/turnos-sla/personal', { headers: { 'X-Session-Token': TOKEN } });
+    if (!rp.ok) throw new Error('HTTP ' + rp.status);
+    await entrarAlPanel(await rp.json(), datos.nombre);
+  } catch (e) {
+    msg.textContent = 'No se pudo conectar. Verifica la URL (debes estar en la red de Telconet) y que el flujo esté publicado. Detalle: ' + e.message;
+    msg.className = 'msg err';
+  }
+}
+
+async function cerrarSesion() {
+  try { await fetch(BASE + '/turnos-sla/logout', { method: 'POST', headers: { 'X-Session-Token': TOKEN } }); } catch(e) {}
+  olvidarConfig();
+  location.reload();
+}
+
+function cambiarTab(tab) {
+  document.getElementById('tab-chat').classList.toggle('activo', tab === 'chat');
+  document.getElementById('tab-standby').classList.toggle('activo', tab === 'standby');
+  document.getElementById('tab-vacaciones').classList.toggle('activo', tab === 'vacaciones');
+  document.getElementById('tab-historial').classList.toggle('activo', tab === 'historial');
+  document.getElementById('tab-auditoria').classList.toggle('activo', tab === 'auditoria');
+  document.getElementById('vista-chat').style.display = tab === 'chat' ? 'block' : 'none';
+  document.getElementById('vista-standby').style.display = tab === 'standby' ? 'block' : 'none';
+  document.getElementById('vista-vacaciones').style.display = tab === 'vacaciones' ? 'block' : 'none';
+  document.getElementById('vista-historial').style.display = tab === 'historial' ? 'block' : 'none';
+  document.getElementById('vista-auditoria').style.display = tab === 'auditoria' ? 'block' : 'none';
+}
+
+const PALETA_AVATAR = ['#2E5090','#0d7a6c','#9e6a1a','#7a4fb5','#c0392b','#1e7e34','#0e7490','#a3379a'];
+function colorPersona(nombre) {
+  let hash = 0;
+  for (const ch of (nombre || '')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETA_AVATAR[hash % PALETA_AVATAR.length];
+}
+function avatar(nombre) {
+  const partes = (nombre || '?').trim().split(/\s+/);
+  const iniciales = ((partes[0]?.[0] || '') + (partes[1]?.[0] || '')).toUpperCase();
+  const color = colorPersona(nombre);
+  return `<span class="avatar" style="background:${color}">${iniciales}</span>`;
+}
+function persona(nombre) {
+  return `<span class="persona-cell">${avatar(nombre)}<span class="responsable">${nombre}</span></span>`;
+}
+function diaClase(iso) {
+  const [y,m,d] = iso.slice(0,10).split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m-1, d)).getUTCDay(); // 0=domingo..6=sabado
+  return ['','dia-lun','dia-mar','dia-mie','dia-jue','dia-vie',''][dow] || '';
+}
+function fechaEs(iso) {
+  const [y,m,d] = iso.slice(0,10).split('-').map(Number);
+  const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const fecha = new Date(Date.UTC(y, m-1, d));
+  return dias[fecha.getUTCDay()] + ' ' + d + '/' + m + '/' + y;
+}
+
+async function llamar(path, opts) {
+  const r = await fetch(BASE + path, Object.assign({ headers: { 'X-Session-Token': TOKEN, 'Content-Type': 'application/json' } }, opts || {}));
+  if (r.status === 401) { alert('La sesión ya no es válida. Vuelve a entrar.'); olvidarConfig(); location.reload(); throw new Error('401'); }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function estadoCambioHTML(f) {
+  if (f.tiene_reemplazo) {
+    return ` <span class="badge reemplazo" title="${(f.motivo||'').replace(/"/g,'&quot;')}">reemplazo</span>`
+      + (f.motivo ? `<span class="motivo-linea">Motivo: ${f.motivo}</span>` : '');
+  }
+  if (f.suspendido && f.es_capacitacion) {
+    const hora = f.hora_ingreso ? `, ${f.hora_ingreso.slice(0,5)}` : '';
+    return ` <span class="badge capacitacion">🎓 capacitación</span>`
+      + `<span class="detalle-cambio">Imparte el ${fechaEs(f.fecha_alterna)}${hora}</span>`
+      + (f.motivo ? `<span class="motivo-linea">Motivo: ${f.motivo}</span>` : '');
+  }
+  if (f.suspendido) {
+    const hora = f.hora_ingreso ? ` (${f.hora_ingreso.slice(0,5)})` : '';
+    return ` <span class="badge sinturno">🚫 sin turno</span>`
+      + `<span class="detalle-cambio">Ingreso en horario normal${hora}</span>`
+      + (f.motivo ? `<span class="motivo-linea">Motivo: ${f.motivo}</span>` : '');
+  }
+  return '';
+}
+function chipTrasladado(f) {
+  return (f.suspendido && f.es_capacitacion) ? `<br><span class="chip-trasladado">➡ Trasladado</span>` : '';
+}
+
+async function cargarChat() {
+  const cont = document.getElementById('tabla-chat');
+  cont.innerHTML = '<div class="cargando"><span class="spinner"></span>Cargando...</div>';
+  const mes = document.getElementById('mes-chat').value + '-01';
+  try {
+    const filas = await llamar('/turnos-sla/chat?mes=' + mes);
+    if (!filas.length) { cont.innerHTML = '<div class="vacio">Sin turnos en este mes.</div>'; return; }
+    let html = '<table><tr><th>Fecha</th><th>Responsable</th><th>Acciones</th></tr>';
+    for (const f of filas) {
+      html += `<tr class="${diaClase(f.fecha)}">
+        <td>${fechaEs(f.fecha)}</td>
+        <td>${persona(f.nombre_corto)}${estadoCambioHTML(f)}</td>
+        <td><div class="col-acciones">
+          <button class="btn-mini" onclick='abrirModal("CHAT", ${JSON.stringify(f.fecha)}, "", ${JSON.stringify(f.nombre_corto)})'>Reemplazar</button>
+          ${(f.tiene_reemplazo || f.suspendido) ? `<button class="btn-mini revertir" onclick='revertir("CHAT", ${JSON.stringify(f.fecha)}, "")'>Revertir</button>` : ''}
+        </div></td>
+      </tr>`;
+    }
+    cont.innerHTML = html + '</table>';
+  } catch (e) { cont.innerHTML = '<div class="vacio">Error al cargar: ' + e.message + '</div>'; }
+}
+
+async function cargarStandby() {
+  const cont = document.getElementById('tabla-standby');
+  cont.innerHTML = '<div class="cargando"><span class="spinner"></span>Cargando...</div>';
+  const desde = document.getElementById('desde-standby').value;
+  const hasta = document.getElementById('hasta-standby').value;
+  try {
+    const filas = await llamar(`/turnos-sla/standby?desde=${desde}&hasta=${hasta}`);
+    if (!filas.length) { cont.innerHTML = '<div class="vacio">Sin standby en este rango.</div>'; return; }
+    let html = '<table><tr><th>Fecha</th><th>Grupo</th><th>Responsable</th><th>Acciones</th></tr>';
+    for (const f of filas) {
+      const clasePill = f.grupo.includes('QUITO') ? 'quito' : f.grupo.includes('GYE') ? 'gye' : 'nacional';
+      html += `<tr>
+        <td>${fechaEs(f.fecha)}${chipTrasladado(f)}</td>
+        <td><span class="pill-grupo ${clasePill}">${f.descripcion}</span></td>
+        <td>${persona(f.nombre_corto)}${estadoCambioHTML(f)}</td>
+        <td><div class="col-acciones">
+          <button class="btn-mini" onclick='abrirModal("STANDBY", ${JSON.stringify(f.fecha)}, ${JSON.stringify(f.grupo)}, ${JSON.stringify(f.nombre_corto)})'>Reemplazar</button>
+          ${(f.tiene_reemplazo || f.suspendido) ? `<button class="btn-mini revertir" onclick='revertir("STANDBY", ${JSON.stringify(f.fecha)}, ${JSON.stringify(f.grupo)})'>Revertir</button>` : ''}
+        </div></td>
+      </tr>`;
+    }
+    cont.innerHTML = html + '</table>';
+  } catch (e) { cont.innerHTML = '<div class="vacio">Error al cargar: ' + e.message + '</div>'; }
+}
+
+function abrirModal(modulo, fecha, grupo, titular) {
+  modalCtx = { modulo, fecha, grupo };
+  const esCampo = (grupo === 'CAMPO_QUITO' || grupo === 'CAMPO_GYE');
+  const etiquetaModulo = modulo === 'CHAT' ? 'Turno Chats SLA' : (esCampo ? 'Turno' : 'Standby');
+  document.getElementById('modal-info').textContent =
+    `${etiquetaModulo} · ${fechaEs(fecha)} · Titular actual: ${titular}`;
+  const sel = document.getElementById('modal-cedula');
+  const permiteSinTurno = (modulo === 'CHAT') || esCampo;
+  const opcionSinTurno = permiteSinTurno
+    ? '<option value="__SIN_TURNO__">Sin turno (ingreso horario normal)</option>' : '';
+  const opcionCapacitacion = esCampo
+    ? '<option value="__CAPACITACION__">Capacitación (personal nuevo)</option>' : '';
+  sel.innerHTML = opcionSinTurno + opcionCapacitacion + (personalCache || []).map(p => `<option value="${p.cedula}">${p.nombre_corto}</option>`).join('');
+  document.getElementById('modal-hora').value = '';
+  document.getElementById('modal-cap-fecha').value = '';
+  document.getElementById('modal-motivo').value = '';
+  document.getElementById('modal-msg').textContent = '';
+  actualizarCamposModal();
+  document.getElementById('modal-reemplazo').classList.add('abierto');
+}
+
+function actualizarCamposModal() {
+  const cedula = document.getElementById('modal-cedula').value;
+  const esCap = cedula === '__CAPACITACION__';
+  document.getElementById('modal-cap-fecha-wrap').style.display = esCap ? 'block' : 'none';
+  document.getElementById('modal-hora-label').textContent = esCap
+    ? 'Hora de la capacitación (opcional):' : 'Hora de ingreso (opcional):';
+  document.getElementById('modal-hora-hint').textContent = esCap
+    ? 'Hora en que inicia la capacitación.'
+    : 'Déjalo en blanco para mantener el horario normal del turno.';
+}
+function cerrarModal() { document.getElementById('modal-reemplazo').classList.remove('abierto'); modalCtx = null; }
+
+async function confirmarReemplazo() {
+  const cedula = document.getElementById('modal-cedula').value;
+  const hora_ingreso = document.getElementById('modal-hora').value || null;
+  const fecha_capacitacion = document.getElementById('modal-cap-fecha').value || null;
+  const motivo = document.getElementById('modal-motivo').value.trim();
+  const msg = document.getElementById('modal-msg');
+  if (!motivo) { msg.textContent = 'Escribe un motivo.'; msg.className = 'msg err'; return; }
+  if (cedula === '__CAPACITACION__' && !fecha_capacitacion) {
+    msg.textContent = 'Indica la fecha de la capacitación.'; msg.className = 'msg err'; return;
+  }
+  msg.textContent = 'Guardando...'; msg.className = 'msg';
+  try {
+    const body = { modulo: modalCtx.modulo, fecha: modalCtx.fecha, grupo: modalCtx.grupo,
+                   cedula_reemplazo: cedula, hora_ingreso, fecha_capacitacion, motivo };
+    const res = await llamar('/turnos-sla/reemplazo', { method: 'POST', body: JSON.stringify(body) });
+    if (res.out_resultado !== 'REGISTRADO' && res.out_resultado !== 'SUSPENDIDO') {
+      msg.textContent = 'No se pudo registrar (' + res.out_resultado + ').'; msg.className = 'msg err'; return;
+    }
+    cerrarModal();
+    if (body.modulo === 'CHAT') cargarChat(); else cargarStandby();
+  } catch (e) {
+    msg.textContent = 'Error: ' + e.message; msg.className = 'msg err';
+  }
+}
+
+async function revertir(modulo, fecha, grupo) {
+  if (!confirm('¿Revertir este reemplazo y volver al responsable original?')) return;
+  try {
+    await llamar('/turnos-sla/revertir', { method: 'POST',
+      body: JSON.stringify({ modulo, fecha, grupo }) });
+    modulo === 'CHAT' ? cargarChat() : cargarStandby();
+  } catch (e) { alert('Error al revertir: ' + e.message); }
+}
+</script>
+
+<div class="modal-fondo" id="modal-vacacion">
+  <div class="modal">
+    <h3>Registrar nueva vacación</h3>
+    <label>Persona:</label>
+    <select id="vac-cedula"></select>
+    <div style="display:flex;gap:18px;align-items:center;margin:10px 0 2px;font-size:13px">
+      <span>Salida: <b id="vac-salida-txt">—</b></span>
+      <span>Ingreso: <b id="vac-ingreso-txt">—</b></span>
+      <a href="#" onclick="limpiarSeleccionVacacion();return false" style="margin-left:auto;font-size:12px;color:var(--azul)">Limpiar</a>
+    </div>
+    <div style="font-size:11.5px;color:#889;margin-bottom:4px">Toca el día de salida y luego el de ingreso.</div>
+    <div id="vac-calendario-picker" style="border:1px solid #e3e7ee;border-radius:8px"></div>
+    <div id="vac-msg" class="msg"></div>
+    <div class="modal-botones">
+      <button class="cancelar" onclick="cerrarModalVacacion()">Cancelar</button>
+      <button class="confirmar" onclick="confirmarVacacion()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function abrirModalVacacion() {
+  const sel = document.getElementById('vac-cedula');
+  sel.innerHTML = (personalCache || []).map(p => `<option value="${p.cedula}">${p.nombre_corto}</option>`).join('');
+  calPicker = { anio: new Date().getFullYear(), mes: new Date().getMonth(), salida: null, ingreso: null };
+  document.getElementById('vac-salida-txt').textContent = '—';
+  document.getElementById('vac-ingreso-txt').textContent = '—';
+  document.getElementById('vac-msg').textContent = '';
+  document.getElementById('modal-vacacion').classList.add('abierto');
+  renderCalendarioPicker();
+}
+function cerrarModalVacacion() { document.getElementById('modal-vacacion').classList.remove('abierto'); }
+
+async function confirmarVacacion() {
+  const cedula = document.getElementById('vac-cedula').value;
+  const salida = calPicker.salida;
+  const ingreso = calPicker.ingreso;
+  const msg = document.getElementById('vac-msg');
+  if (!salida || !ingreso) { msg.textContent = 'Toca el día de salida y luego el de ingreso en el calendario.'; msg.className = 'msg err'; return; }
+  msg.textContent = 'Guardando...'; msg.className = 'msg';
+  try {
+    const res = await llamar('/turnos-sla/vacaciones', {
+      method: 'POST', body: JSON.stringify({ cedula, fecha_salida: salida, fecha_ingreso: ingreso })
+    });
+    const textos = {
+      DUPLICADO: 'Ya existe una vacación para esa persona con esa fecha de salida.',
+      CONFLICTO_FERIADO: 'El periodo incluye un feriado nacional (' + (res.out_detalle || '') + '). No se puede registrar así.',
+      FECHAS_INVALIDAS: 'La fecha de ingreso no puede ser anterior a la de salida.'
+    };
+    if (res.out_resultado !== 'REGISTRADO') {
+      msg.textContent = textos[res.out_resultado] || ('No se pudo registrar (' + res.out_resultado + ').');
+      msg.className = 'msg err'; return;
+    }
+    cerrarModalVacacion();
+    cargarVacaciones();
+  } catch (e) { msg.textContent = 'Error: ' + e.message; msg.className = 'msg err'; }
+}
+
+async function cancelarVacacion(id, nombre) {
+  const motivo = prompt('Motivo para cancelar la vacación de ' + nombre + ':');
+  if (motivo === null) return;
+  if (!motivo.trim()) { alert('Debes escribir un motivo.'); return; }
+  try {
+    const res = await llamar('/turnos-sla/vacaciones-cancelar', {
+      method: 'POST', body: JSON.stringify({ id, motivo })
+    });
+    if (res.out_resultado !== 'CANCELADO') { alert('No se pudo cancelar (' + res.out_resultado + ').'); return; }
+    cargarVacaciones();
+  } catch (e) { alert('Error al cancelar: ' + e.message); }
+}
+
+function fechaHoraEs(iso) {
+  const d = new Date(iso);
+  return d.toLocaleString('es-EC', { timeZone: 'America/Guayaquil', day: '2-digit', month: '2-digit',
+    year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+async function cargarAuditoria() {
+  const cont = document.getElementById('tabla-auditoria');
+  cont.innerHTML = '<div class="cargando"><span class="spinner"></span>Cargando...</div>';
+  const cedula = document.getElementById('audit-cedula').value;
+  const desde = document.getElementById('audit-desde').value;
+  const hasta = document.getElementById('audit-hasta').value;
+  const qs = new URLSearchParams({ cedula, desde, hasta }).toString();
+  try {
+    const filas = await llamar('/turnos-sla/auditoria?' + qs);
+    if (!filas.length) { cont.innerHTML = '<div class="vacio">Sin cambios registrados en este filtro.</div>'; return; }
+    let html = '<table><tr><th>Cuándo</th><th>Turno</th><th>Módulo</th><th>Original</th><th>Reemplazo</th><th>Motivo</th><th>Registrado por</th><th>Estado</th></tr>';
+    for (const f of filas) {
+      html += `<tr>
+        <td>${fechaHoraEs(f.cuando)}</td>
+        <td>${fechaEs(f.fecha_turno)}</td>
+        <td>${f.modulo}</td>
+        <td>${persona(f.original)}</td>
+        <td>${f.reemplazo && f.reemplazo !== '—' ? persona(f.reemplazo) : '—'}</td>
+        <td><span class="motivo-linea">${f.motivo || ''}</span>${f.hora_ingreso ? `<br><span class="motivo-linea">Ingreso: ${f.hora_ingreso.slice(0,5)}</span>` : ''}</td>
+        <td>${f.registrado_por || '<span class="motivo-linea">(sin registrar)</span>'}</td>
+        <td><span class="estado-pill estado-${f.estado}">${f.estado}</span></td>
+      </tr>`;
+    }
+    cont.innerHTML = html + '</table>';
+  } catch (e) { cont.innerHTML = '<div class="vacio">Error al cargar: ' + e.message + '</div>'; }
+}
+
+async function cargarHistorial() {
+  const cont = document.getElementById('tabla-historial');
+  cont.innerHTML = '<div class="cargando"><span class="spinner"></span>Cargando...</div>';
+  const cedula = document.getElementById('hist-cedula').value;
+  const desde = document.getElementById('hist-desde').value;
+  const hasta = document.getElementById('hist-hasta').value;
+  const qs = new URLSearchParams({ cedula, desde, hasta }).toString();
+  try {
+    const filas = await llamar('/turnos-sla/historial?' + qs);
+    if (!filas.length) { cont.innerHTML = '<div class="vacio">Sin notificaciones en este filtro.</div>'; return; }
+    let html = '<table><tr><th>Fecha</th><th>Persona</th><th>Tipo</th><th>Canal</th><th>Estado</th><th>Detalle</th></tr>';
+    for (const f of filas) {
+      html += `<tr>
+        <td>${fechaHoraEs(f.creado_en)}</td>
+        <td>${persona(f.nombre_corto)}</td>
+        <td>${f.tipo}</td>
+        <td>${f.canal}</td>
+        <td><span class="estado-pill estado-${f.estado}">${f.estado.replace(/_/g,' ')}</span>${f.intentos > 1 ? ` <span class="motivo-linea">(${f.intentos} intentos)</span>` : ''}</td>
+        <td>${f.ultimo_error ? '<span class="motivo-linea">' + f.ultimo_error + '</span>' : ''}</td>
+      </tr>`;
+    }
+    cont.innerHTML = html + '</table>';
+  } catch (e) { cont.innerHTML = '<div class="vacio">Error al cargar: ' + e.message + '</div>'; }
+}
+
+// =====================================================================
+// Calendario reutilizable: vista general en Vacaciones y selector de
+// fechas al registrar una nueva. Pinta feriados (rojo) y, para cada
+// día, una barra de color por cada persona de vacaciones ese día
+// (mismo color que su avatar en el resto del panel).
+// =====================================================================
+const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DIAS_SEMANA_ES = ['L','M','X','J','V','S','D'];
+let feriadosCache = [];
+let vacacionesCache = [];
+let calVista = { anio: new Date().getFullYear(), mes: new Date().getMonth() };
+let calPicker = { anio: new Date().getFullYear(), mes: new Date().getMonth(), salida: null, ingreso: null };
+
+function ymd(anio, mes, dia) {
+  return anio + '-' + String(mes + 1).padStart(2, '0') + '-' + String(dia).padStart(2, '0');
+}
+function feriadoDe(fecha) { return feriadosCache.find(f => f.fecha.slice(0, 10) === fecha); }
+function vacacionesDeDia(fecha) {
+  return vacacionesCache.filter(v => !v.cancelada &&
+    fecha >= v.fecha_salida.slice(0, 10) && fecha <= v.fecha_ingreso.slice(0, 10));
+}
+
+function dibujarCalendario(contId, estado, opts) {
+  const cont = document.getElementById(contId);
+  if (!cont) return;
+  const { anio, mes } = estado;
+  const primerDiaSemana = (new Date(anio, mes, 1).getDay() + 6) % 7; // 0 = lunes
+  const diasEnMes = new Date(anio, mes + 1, 0).getDate();
+  const hoy = ymd(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  const picker = !!opts?.picker;
+
+  let html = `<div class="cal-header">
+    <button type="button" class="cal-nav" onclick="${opts.navFn}(-1)">‹</button>
+    <span class="cal-titulo">${MESES_ES[mes].charAt(0).toUpperCase() + MESES_ES[mes].slice(1)} ${anio}</span>
+    <button type="button" class="cal-nav" onclick="${opts.navFn}(1)">›</button>
+  </div>
+  <div class="cal-grid cal-semana">${DIAS_SEMANA_ES.map(d => `<div class="cal-dia-nombre">${d}</div>`).join('')}</div>
+  <div class="cal-grid">`;
+
+  for (let i = 0; i < primerDiaSemana; i++) html += '<div class="cal-celda cal-vacia"></div>';
+
+  for (let dia = 1; dia <= diasEnMes; dia++) {
+    const fecha = ymd(anio, mes, dia);
+    const feriado = feriadoDe(fecha);
+    const vacs = vacacionesDeDia(fecha);
+    const esHoy = fecha === hoy;
+    let clases = 'cal-celda';
+    if (feriado) clases += ' cal-feriado';
+    if (esHoy) clases += ' cal-hoy';
+    if (picker) {
+      if (calPicker.salida && fecha === calPicker.salida) clases += ' cal-sel-salida';
+      else if (calPicker.ingreso && fecha === calPicker.ingreso) clases += ' cal-sel-ingreso';
+      else if (calPicker.salida && calPicker.ingreso && fecha > calPicker.salida && fecha < calPicker.ingreso) clases += ' cal-sel-rango';
+      clases += ' cal-click';
+    }
+    const barras = vacs.slice(0, 3).map(v =>
+      `<div class="cal-barra" style="background:${colorPersona(v.nombre_corto)}" title="${v.nombre_corto}"></div>`).join('');
+    const extra = vacs.length > 3 ? `<div class="cal-extra">+${vacs.length - 3}</div>` : '';
+    html += `<div class="${clases}" ${feriado ? `title="${feriado.descripcion}"` : ''} ${picker ? `onclick="${opts.clickFn}('${fecha}')"` : ''}>
+      <span class="cal-numero">${dia}</span>
+      <div class="cal-barras">${barras}${extra}</div>
+    </div>`;
+  }
+  html += '</div>';
+  if (!picker) {
+    html += `<div class="cal-leyenda"><span class="cal-leyenda-item"><span class="cal-muestra cal-muestra-feriado"></span> Feriado nacional</span>
+      <span class="cal-leyenda-item"><span class="cal-muestra" style="background:${colorPersona('x')}"></span> Persona de vacaciones (color = su avatar)</span></div>`;
+  }
+  cont.innerHTML = html;
+}
+
+function navCalVista(delta) {
+  calVista.mes += delta;
+  if (calVista.mes < 0) { calVista.mes = 11; calVista.anio--; }
+  if (calVista.mes > 11) { calVista.mes = 0; calVista.anio++; }
+  renderCalendarioVacaciones();
+}
+function renderCalendarioVacaciones() {
+  dibujarCalendario('calendario-vacaciones', calVista, { navFn: 'navCalVista' });
+}
+
+function navCalPicker(delta) {
+  calPicker.mes += delta;
+  if (calPicker.mes < 0) { calPicker.mes = 11; calPicker.anio--; }
+  if (calPicker.mes > 11) { calPicker.mes = 0; calPicker.anio++; }
+  renderCalendarioPicker();
+}
+function renderCalendarioPicker() {
+  dibujarCalendario('vac-calendario-picker', calPicker, { picker: true, navFn: 'navCalPicker', clickFn: 'clickDiaPicker' });
+}
+function clickDiaPicker(fecha) {
+  if (!calPicker.salida || (calPicker.salida && calPicker.ingreso)) {
+    calPicker.salida = fecha; calPicker.ingreso = null;
+  } else if (fecha < calPicker.salida) {
+    calPicker.salida = fecha; calPicker.ingreso = null;
+  } else {
+    calPicker.ingreso = fecha;
+  }
+  document.getElementById('vac-salida-txt').textContent = calPicker.salida ? fechaEs(calPicker.salida) : '—';
+  document.getElementById('vac-ingreso-txt').textContent = calPicker.ingreso ? fechaEs(calPicker.ingreso) : '—';
+  renderCalendarioPicker();
+}
+function limpiarSeleccionVacacion() {
+  calPicker.salida = null; calPicker.ingreso = null;
+  document.getElementById('vac-salida-txt').textContent = '—';
+  document.getElementById('vac-ingreso-txt').textContent = '—';
+  renderCalendarioPicker();
+}
+
+async function cargarVacaciones() {
+  const cont = document.getElementById('tabla-vacaciones');
+  cont.innerHTML = '<div class="cargando"><span class="spinner"></span>Cargando...</div>';
+  try {
+    const todas = await llamar('/turnos-sla/vacaciones');
+    vacacionesCache = todas;
+    renderCalendarioVacaciones();
+    const filas = todas.filter(f => !f.cancelada);
+    if (!filas.length) { cont.innerHTML = '<div class="vacio">Sin vacaciones registradas.</div>'; return; }
+    let html = '<table><tr><th>Persona</th><th>Salida</th><th>Ingreso</th><th>Días</th><th>Observación</th><th>Acciones</th></tr>';
+    for (const f of filas) {
+      html += `<tr${f.observacion ? ' style="background:#fff8e6"' : ''}>
+        <td>${persona(f.nombre_corto)}</td>
+        <td>${fechaEs(f.fecha_salida)}</td>
+        <td>${fechaEs(f.fecha_ingreso)}</td>
+        <td>${f.dias}</td>
+        <td>${f.observacion ? '<span class="badge reemplazo" title="' + f.observacion.replace(/"/g,'&quot;') + '">revisar</span><br><span class="motivo-linea">' + f.observacion + '</span>' : ''}</td>
+        <td><button class="btn-mini revertir" onclick='cancelarVacacion(${f.id}, ${JSON.stringify(f.nombre_corto)})'>Cancelar</button></td>
+      </tr>`;
+    }
+    cont.innerHTML = html + '</table>';
+  } catch (e) { cont.innerHTML = '<div class="vacio">Error al cargar: ' + e.message + '</div>'; }
+}
+</script>
+</body>
+</html>
