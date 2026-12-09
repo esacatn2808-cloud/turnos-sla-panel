@@ -559,7 +559,8 @@ async function confirmarVacacion() {
     });
     const textos = {
       DUPLICADO: 'Ya existe una vacación para esa persona con esa fecha de salida.',
-      CONFLICTO_FERIADO: 'El periodo incluye un feriado nacional (' + (res.out_detalle || '') + '). No se puede registrar así.',
+      INICIO_TRAS_FERIADO: 'No puede iniciar las vacaciones sin haber trabajado al menos un día después del feriado nacional del ' + fechaEs(res.out_detalle || '') + '. Elija un día de salida posterior.',
+      REGRESO_ANTES_FERIADO: 'No puede programar el regreso justo antes del feriado nacional del ' + fechaEs(res.out_detalle || '') + ' sin trabajar al menos un día después de volver. Elija una fecha de ingreso anterior.',
       FECHAS_INVALIDAS: 'La fecha de ingreso no puede ser anterior a la de salida.'
     };
     if (res.out_resultado !== 'REGISTRADO') {
